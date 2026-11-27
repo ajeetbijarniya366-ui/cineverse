@@ -15,13 +15,15 @@ export const getStream = asyncHandler(async (req, res) => {
     { expiresIn },
   );
 
-  // External CDN URLs (Google sample bucket, S3, Cloudinary, etc.) must stay untouched.
-  // Adding unknown query params to them causes 403/400 from the storage provider.
-  const isExternalSource = /^https?:\/\//i.test(movie.videoUrl);
-  const separator = movie.videoUrl.includes('?') ? '&' : '?';
+  // Locally uploaded files are served from /api/media and need a playback token.
+  // External CDN URLs (S3, Cloudinary, etc.) must stay untouched or they return 403.
+  const isLocalMedia = /\/api\/media\/[a-f\d]{24}(?:\?|$)/i.test(movie.videoUrl);
+  const isExternalSource = /^https?:\/\//i.test(movie.videoUrl) && !isLocalMedia;
+  const mediaUrl = absoluteMediaUrl(req, movie.videoUrl);
+  const separator = mediaUrl.includes('?') ? '&' : '?';
   const streamUrl = isExternalSource
     ? movie.videoUrl
-    : `${absoluteMediaUrl(req, movie.videoUrl)}${separator}access_token=${encodeURIComponent(playbackToken)}&expires=${Math.floor(Date.now() / 1000) + expiresIn}`;
+    : `${mediaUrl}${separator}access_token=${encodeURIComponent(playbackToken)}&expires=${Math.floor(Date.now() / 1000) + expiresIn}`;
 
   return success(res, 200, 'Stream URL issued.', {
     playback: {

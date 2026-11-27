@@ -3,15 +3,6 @@ import { asyncHandler, failure } from '../utils/response.js';
 import { findMediaFile, openMediaStream } from '../utils/media.js';
 
 export const serveMedia = asyncHandler(async (req, res) => {
-  const token = req.query.access_token;
-  if (!token) return failure(res, 401, 'Playback token is required.');
-
-  try {
-    jwt.verify(token, process.env.JWT_SECRET || 'dev-only-change-me');
-  } catch {
-    return failure(res, 403, 'Playback token is invalid or has expired.');
-  }
-
   const { id } = req.params;
   if (!/^[a-f\d]{24}$/i.test(id)) return failure(res, 400, 'Invalid media id.');
 
@@ -20,6 +11,19 @@ export const serveMedia = asyncHandler(async (req, res) => {
 
   const size = file.length || 0;
   const contentType = file.metadata?.contentType || file.contentType || 'application/octet-stream';
+
+  // Posters are public; videos require a short-lived playback token.
+  if (contentType.startsWith('video/') || contentType.startsWith('audio/')) {
+    const token = req.query.access_token;
+    if (!token) return failure(res, 401, 'Playback token is required.');
+
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET || 'dev-only-change-me');
+      if (payload?.purpose !== 'playback') throw new Error('Wrong token purpose.');
+    } catch {
+      return failure(res, 403, 'Playback token is invalid or has expired.');
+    }
+  }
   let start = 0;
   let end = Math.max(size - 1, 0);
 
