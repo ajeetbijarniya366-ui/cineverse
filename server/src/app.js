@@ -79,7 +79,7 @@ export const createApp = () => {
 
   app.use((error, _req, res, _next) => {
     console.error(error);
-    if (error.code === 'LIMIT_FILE_SIZE') return failure(res, 413, 'Image must be smaller than 8 MB.');
+    if (error.code === 'LIMIT_FILE_SIZE') return failure(res, 413, 'Uploaded file is too large. Maximum size is 200 MB.');
     if (error.message?.includes('Only JPG')) return failure(res, 400, error.message);
     if (error.name === 'MongoServerError' && error.code === 11000) {
       return failure(res, 409, 'A record with these details already exists.');

@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
 import { Readable } from 'node:stream';
 import mongoose from 'mongoose';
 import { GridFSBucket, ObjectId } from 'mongodb';
@@ -25,7 +25,7 @@ export const saveMediaFile = async (file, folder = 'cineverse') => {
   });
 
   const source = file.path
-    ? fs.createReadStream(file.path)
+    ? createReadStream(file.path)
     : Readable.from([file.buffer || Buffer.alloc(0)]);
 
   await new Promise((resolve, reject) => {
