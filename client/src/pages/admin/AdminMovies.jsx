@@ -26,6 +26,7 @@ export default function AdminMovies() {
   const [form, setForm] = useState(emptyForm);
   const [poster, setPoster] = useState(null);
   const [backdrop, setBackdrop] = useState(null);
+  const [videoFile, setVideoFile] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const load = () => {
@@ -47,6 +48,7 @@ export default function AdminMovies() {
     setForm({ ...emptyForm, category: categories[0]?._id || '' });
     setPoster(null);
     setBackdrop(null);
+    setVideoFile(null);
     setFormOpen(true);
   };
 
@@ -66,6 +68,7 @@ export default function AdminMovies() {
     });
     setPoster(null);
     setBackdrop(null);
+    setVideoFile(null);
     setFormOpen(true);
   };
 
@@ -77,6 +80,7 @@ export default function AdminMovies() {
       Object.entries(form).forEach(([key, value]) => data.append(key, String(value)));
       if (poster) data.append('poster', poster);
       if (backdrop) data.append('backdrop', backdrop);
+      if (videoFile) data.append('video', videoFile);
       if (editing) await api.put(`/admin/movies/${editing._id}`, data);
       else await api.post('/admin/movies', data);
       success(editing ? 'Movie updated.' : 'Movie created.');
@@ -155,12 +159,19 @@ export default function AdminMovies() {
               {field('director', 'Director')}
               {field('trailerUrl', 'Trailer URL')}
               {field('videoUrl', 'Authorized video URL')}
+              <div>
+                <label className="label">Upload video file</label>
+                <input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" onChange={(event) => setVideoFile(event.target.files?.[0] || null)} className="field !py-2" />
+                <p className="mt-1 text-[10px] text-zinc-600">
+                  {videoFile ? `Selected: ${videoFile.name} — Saved on submit (max 200 MB).` : 'Choose a file to upload. This overrides the video URL above.'}
+                </p>
+              </div>
               <div><label className="label">Video provider</label><select value={form.videoProvider} onChange={(event) => setForm({ ...form, videoProvider: event.target.value })} className="field"><option value="hosted">Hosted / CDN</option><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option><option value="external">External</option></select></div>
               {field('maturityRating', 'Maturity rating')}
               <div><label className="label">Status</label><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="field"><option value="published">Published</option><option value="draft">Draft</option></select></div>
               {field('posterUrl', 'Poster image URL')}
               {field('backdropUrl', 'Backdrop image URL')}
-              <div><label className="label">Upload poster</label><input type="file" accept="image/*" onChange={(event) => setPoster(event.target.files?.[0] || null)} className="field !py-2" /><p className="mt-1 text-[10px] text-zinc-600">Uploads require Cloudinary credentials.</p></div>
+              <div><label className="label">Upload poster</label><input type="file" accept="image/*" onChange={(event) => setPoster(event.target.files?.[0] || null)} className="field !py-2" /><p className="mt-1 text-[10px] text-zinc-600">Stored in MongoDB. Overrides the poster URL above.</p></div>
               <div><label className="label">Upload backdrop</label><input type="file" accept="image/*" onChange={(event) => setBackdrop(event.target.files?.[0] || null)} className="field !py-2" /></div>
               <div className="flex items-end gap-5 pb-3">
                 <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} className="accent-red-500" /> Featured</label>

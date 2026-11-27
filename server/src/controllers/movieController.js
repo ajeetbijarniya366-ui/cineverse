@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Movie from '../models/Movie.js';
 import UserActivity from '../models/UserActivity.js';
 import { asyncHandler, failure, success, ApiError } from '../utils/response.js';
-import { uploadBuffer, destroyAsset } from '../utils/cloudinary.js';
+import { saveMediaFile, removeMediaFile, absoluteMediaUrl } from '../utils/media.js';
 import { slugify } from '../utils/slug.js';
 
 const parseList = (value) => {
@@ -98,18 +98,24 @@ export const getMovie = asyncHandler(async (req, res) => {
   return success(res, 200, 'Movie loaded.', { movie, related });
 });
 
-const processUploads = async (req, existing = {}) => {
+const processUploads = async (req) => {
   const poster = req.files?.poster?.[0];
   const backdrop = req.files?.backdrop?.[0];
+  const video = req.files?.video?.[0];
   const updates = {};
 
   if (poster) {
-    const uploaded = await uploadBuffer(poster.buffer, 'cineverse/posters');
-    updates.poster = { url: uploaded.secure_url, publicId: uploaded.public_id };
+    const saved = await saveMediaFile(poster, 'cineverse/posters');
+    updates.poster = { url: absoluteMediaUrl(req, saved.url), publicId: saved.publicId };
   }
   if (backdrop) {
-    const uploaded = await uploadBuffer(backdrop.buffer, 'cineverse/backdrops');
-    updates.backdrop = { url: uploaded.secure_url, publicId: uploaded.public_id };
+    const saved = await saveMediaFile(backdrop, 'cineverse/backdrops');
+    updates.backdrop = { url: absoluteMediaUrl(req, saved.url), publicId: saved.publicId };
+  }
+  if (video) {
+    const saved = await saveMediaFile(video, 'cineverse/videos');
+    updates.videoUrl = absoluteMediaUrl(req, saved.url);
+    updates.videoProvider = 'hosted';
   }
   return updates;
 };
@@ -121,6 +127,7 @@ export const createMovie = asyncHandler(async (req, res) => {
 
   const uploads = await processUploads(req);
   if (!uploads.poster?.url && !payload.posterUrl) {
+    if (uploads.videoUrl) await removeMediaFile(uploads.videoUrl);
     return failure(res, 400, 'A poster image is required.');
   }
 
@@ -129,6 +136,7 @@ export const createMovie = asyncHandler(async (req, res) => {
     slug,
     poster: uploads.poster || { url: payload.posterUrl },
     ...(uploads.backdrop ? { backdrop: uploads.backdrop } : payload.backdropUrl ? { backdrop: { url: payload.backdropUrl } } : {}),
+    ...(uploads.videoUrl ? { videoUrl: uploads.videoUrl, videoProvider: uploads.videoProvider } : {}),
     genres: parseList(payload.genres),
     languages: parseList(payload.languages?.length ? payload.languages : payload.language),
     cast: parseList(payload.cast),
@@ -147,7 +155,11 @@ export const updateMovie = asyncHandler(async (req, res) => {
   const movie = await Movie.findById(req.params.id);
   if (!movie) return failure(res, 404, 'Movie not found.');
 
-  const uploads = await processUploads(req, movie);
+  const uploads = await processUploads(req);
+  if (uploads.poster && movie.poster) await removeMediaFile(movie.poster);
+  if (uploads.backdrop && movie.backdrop) await removeMediaFile(movie.backdrop);
+  if (uploads.videoUrl && movie.videoUrl) await removeMediaFile(movie.videoUrl);
+
   const payload = { ...req.body };
   delete payload.posterUrl;
   delete payload.backdropUrl;
@@ -166,7 +178,12 @@ export const updateMovie = asyncHandler(async (req, res) => {
   }
 
   const duplicate = await Movie.exists({ slug: payload.slug, _id: { $ne: movie._id } });
-  if (duplicate) throw new ApiError(409, 'This slug is already in use.');
+  if (duplicate) {
+    if (uploads.poster) await removeMediaFile(uploads.poster);
+    if (uploads.backdrop) await removeMediaFile(uploads.backdrop);
+    if (uploads.videoUrl) await removeMediaFile(uploads.videoUrl);
+    throw new ApiError(409, 'This slug is already in use.');
+  }
 
   Object.assign(movie, payload, uploads);
   await movie.save();
@@ -176,8 +193,9 @@ export const updateMovie = asyncHandler(async (req, res) => {
 export const deleteMovie = asyncHandler(async (req, res) => {
   const movie = await Movie.findById(req.params.id);
   if (!movie) return failure(res, 404, 'Movie not found.');
-  await destroyAsset(movie.poster?.publicId);
-  if (movie.backdrop?.publicId) await destroyAsset(movie.backdrop.publicId);
+  await removeMediaFile(movie.poster);
+  if (movie.backdrop) await removeMediaFile(movie.backdrop);
+  if (movie.videoUrl) await removeMediaFile(movie.videoUrl);
   await movie.deleteOne();
   return success(res, 200, 'Movie deleted.');
 });

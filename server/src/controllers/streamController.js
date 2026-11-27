@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import Movie from '../models/Movie.js';
 import { asyncHandler, failure, success } from '../utils/response.js';
+import { absoluteMediaUrl } from '../utils/media.js';
 
 export const getStream = asyncHandler(async (req, res) => {
   const movie = await Movie.findOne({ _id: req.params.id, status: 'published' }).select('title videoUrl videoProvider durationMinutes poster');
@@ -20,7 +21,7 @@ export const getStream = asyncHandler(async (req, res) => {
   const separator = movie.videoUrl.includes('?') ? '&' : '?';
   const streamUrl = isExternalSource
     ? movie.videoUrl
-    : `${movie.videoUrl}${separator}access_token=${encodeURIComponent(playbackToken)}&expires=${Math.floor(Date.now() / 1000) + expiresIn}`;
+    : `${absoluteMediaUrl(req, movie.videoUrl)}${separator}access_token=${encodeURIComponent(playbackToken)}&expires=${Math.floor(Date.now() / 1000) + expiresIn}`;
 
   return success(res, 200, 'Stream URL issued.', {
     playback: {

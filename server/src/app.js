@@ -17,6 +17,7 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import libraryRoutes from './routes/libraryRoutes.js';
 import streamRoutes from './routes/streamRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import mediaRoutes from './routes/mediaRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,6 +64,7 @@ export const createApp = () => {
   app.use('/api/library', apiLimiter, libraryRoutes);
   app.use('/api/stream', apiLimiter, streamRoutes);
   app.use('/api/admin', apiLimiter, adminRoutes);
+  app.use('/api/media', mediaRoutes);
 
   const clientDist = path.resolve(__dirname, '../../client/dist');
   app.use(express.static(clientDist));
