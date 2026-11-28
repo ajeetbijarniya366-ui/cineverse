@@ -163,7 +163,7 @@ export default function AdminMovies() {
                 <label className="label">Upload video file</label>
                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" onChange={(event) => setVideoFile(event.target.files?.[0] || null)} className="field !py-2" />
                 <p className="mt-1 text-[10px] text-zinc-600">
-                  {videoFile ? `Selected: ${videoFile.name} — Saved on submit (max 200 MB).` : 'Choose a file to upload. This overrides the video URL above.'}
+                  {videoFile ? `Selected: ${videoFile.name} — Saved on submit (max ${Number(import.meta.env.VITE_MAX_UPLOAD_MB || 450)} MB).` : 'Choose a file to upload. This overrides the video URL above.'}
                 </p>
               </div>
               <div><label className="label">Video provider</label><select value={form.videoProvider} onChange={(event) => setForm({ ...form, videoProvider: event.target.value })} className="field"><option value="hosted">Hosted / CDN</option><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option><option value="external">External</option></select></div>

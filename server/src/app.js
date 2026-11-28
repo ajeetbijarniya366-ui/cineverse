@@ -9,6 +9,7 @@ import mongoSanitize from 'express-mongo-sanitize';
 import hpp from 'hpp';
 import rateLimit from 'express-rate-limit';
 import { failure } from './utils/response.js';
+import { MAX_UPLOAD_MB } from './middleware/upload.js';
 import { configureCloudinary } from './utils/cloudinary.js';
 
 import authRoutes from './routes/authRoutes.js';
@@ -79,7 +80,7 @@ export const createApp = () => {
 
   app.use((error, _req, res, _next) => {
     console.error(error);
-    if (error.code === 'LIMIT_FILE_SIZE') return failure(res, 413, 'Uploaded file is too large. Maximum size is 200 MB.');
+    if (error.code === 'LIMIT_FILE_SIZE') return failure(res, 413, `Uploaded file is too large. Maximum size is ${MAX_UPLOAD_MB} MB.`);
     if (error.message?.includes('Only JPG')) return failure(res, 400, error.message);
     if (error.name === 'MongoServerError' && error.code === 11000) {
       return failure(res, 409, 'A record with these details already exists.');

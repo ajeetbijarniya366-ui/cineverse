@@ -3,6 +3,11 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 
+// Keep this below the MongoDB Atlas M0 free-tier cap (512 MB total cluster storage).
+// Override with MAX_UPLOAD_MB after upgrading Atlas or when using object storage.
+export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 450);
+const maxUploadBytes = MAX_UPLOAD_MB * 1024 * 1024;
+
 const imageStorage = multer.memoryStorage();
 const allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
@@ -29,7 +34,7 @@ const allowedMedia = [...allowedImages, 'video/mp4', 'video/webm', 'video/quickt
 
 const mediaUpload = multer({
   storage: mediaStorage,
-  limits: { fileSize: 200 * 1024 * 1024 },
+  limits: { fileSize: maxUploadBytes },
   fileFilter: (_req, file, cb) => {
     if (!allowedMedia.includes(file.mimetype)) {
       return cb(new Error('Only JPG, PNG, WEBP, AVIF, MP4, WebM, MOV and MKV files are allowed.'));
