@@ -39,7 +39,7 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
 });
 
-// A 450 MB video is ~54 chunk requests; retries can exceed the normal API limit.
+// A 490 MB video is ~62 chunk requests; retries can exceed the normal API limit.
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 1000,

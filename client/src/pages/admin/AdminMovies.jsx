@@ -27,7 +27,7 @@ export default function AdminMovies() {
   const [poster, setPoster] = useState(null);
   const [backdrop, setBackdrop] = useState(null);
   const [videoFile, setVideoFile] = useState(null);
-  const [uploadConfig, setUploadConfig] = useState({ directUpload: false, maxDirectUploadMb: 450 });
+  const [uploadConfig, setUploadConfig] = useState({ directUpload: false, maxDirectUploadMb: 490 });
   const [uploadProgress, setUploadProgress] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -157,7 +157,7 @@ export default function AdminMovies() {
     <div><label className="label">{label}</label><input value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="field" {...extra} /></div>
   );
 
-  const inlineMaxMb = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 450);
+  const inlineMaxMb = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 490);
   const videoMaxMb = uploadConfig.directUpload ? uploadConfig.maxDirectUploadMb : inlineMaxMb;
   const videoHint = uploadConfig.directUpload
     ? 'Large files upload directly from your browser to Cloudflare R2. A 1–2 GB movie will not pass through Render or MongoDB.'

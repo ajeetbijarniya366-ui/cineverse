@@ -16,7 +16,7 @@ router.get('/config', uploadConfig);
 router.post('/presign-video', presignVideo);
 
 // Chunked GridFS upload. Each request is at most 8 MB, so Render never has to
-// hold a 450 MB request body or keep a file on its ephemeral disk.
+// hold a 490 MB request body or keep a file on its ephemeral disk.
 router.post('/video/start', startVideoUpload);
 router.post('/video/chunk/:id', express.raw({ type: 'application/octet-stream', limit: '9mb' }), uploadVideoChunk);
 router.post('/video/complete/:id', completeVideoUpload);

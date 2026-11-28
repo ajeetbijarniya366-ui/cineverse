@@ -5,7 +5,7 @@ import multer from 'multer';
 
 // Keep this below the MongoDB Atlas M0 free-tier cap (512 MB total cluster storage).
 // Override with MAX_UPLOAD_MB after upgrading Atlas or when using object storage.
-export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 450);
+export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 490);
 const maxUploadBytes = MAX_UPLOAD_MB * 1024 * 1024;
 
 const imageStorage = multer.memoryStorage();
