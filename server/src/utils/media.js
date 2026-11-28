@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import mongoose from 'mongoose';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { destroyAsset } from './cloudinary.js';
+import { removeR2Object } from './r2.js';
 
 const BUCKET_NAME = 'cineverse-media';
 
@@ -53,6 +54,12 @@ export const removeMediaFile = async (asset) => {
       // Already removed or invalid id - nothing to do.
     }
     return;
+  }
+
+  try {
+    if (await removeR2Object(url)) return;
+  } catch (error) {
+    console.error('[media] R2 delete failed:', error.message);
   }
 
   if (publicId) await destroyAsset(publicId);

@@ -27,6 +27,7 @@ export default function AdminMovies() {
   const [poster, setPoster] = useState(null);
   const [backdrop, setBackdrop] = useState(null);
   const [videoFile, setVideoFile] = useState(null);
+  const [uploadConfig, setUploadConfig] = useState({ directUpload: false, maxDirectUploadMb: 450 });
   const [saving, setSaving] = useState(false);
 
   const load = () => {
@@ -42,6 +43,10 @@ export default function AdminMovies() {
   };
 
   useEffect(load, [page, search]);
+
+  useEffect(() => {
+    api.get('/uploads/config').then(({ data }) => setUploadConfig(data.data)).catch(() => {});
+  }, []);
 
   const openCreate = () => {
     setEditing(null);
@@ -72,15 +77,33 @@ export default function AdminMovies() {
     setFormOpen(true);
   };
 
+  const uploadVideoDirect = async (file) => {
+    const { data } = await api.post('/uploads/presign-video', {
+      fileName: file.name,
+      contentType: file.type || 'video/mp4',
+      size: file.size,
+    });
+    const { uploadUrl, publicUrl, headers } = data.data;
+    const response = await fetch(uploadUrl, { method: 'PUT', headers, body: file });
+    if (!response.ok) throw new Error(`Video upload failed (${response.status}). Check the R2 bucket CORS settings.`);
+    return publicUrl;
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
     try {
+      let finalForm = form;
+      if (videoFile && uploadConfig.directUpload) {
+        const remoteUrl = await uploadVideoDirect(videoFile);
+        finalForm = { ...form, videoUrl: remoteUrl, videoProvider: 'hosted' };
+      }
+
       const data = new FormData();
-      Object.entries(form).forEach(([key, value]) => data.append(key, String(value)));
+      Object.entries(finalForm).forEach(([key, value]) => data.append(key, String(value)));
       if (poster) data.append('poster', poster);
       if (backdrop) data.append('backdrop', backdrop);
-      if (videoFile) data.append('video', videoFile);
+      if (videoFile && !uploadConfig.directUpload) data.append('video', videoFile);
       if (editing) await api.put(`/admin/movies/${editing._id}`, data);
       else await api.post('/admin/movies', data);
       success(editing ? 'Movie updated.' : 'Movie created.');
@@ -102,6 +125,12 @@ export default function AdminMovies() {
   const field = (key, label, extra = {}) => (
     <div><label className="label">{label}</label><input value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="field" {...extra} /></div>
   );
+
+  const inlineMaxMb = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 450);
+  const videoMaxMb = uploadConfig.directUpload ? uploadConfig.maxDirectUploadMb : inlineMaxMb;
+  const videoHint = uploadConfig.directUpload
+    ? 'Large files upload directly from your browser to Cloudflare R2. A 1–2 GB movie will not pass through Render or MongoDB.'
+    : `Choose a file to upload (max ${inlineMaxMb} MB). This overrides the video URL above.`;
 
   return (
     <div>
@@ -164,8 +193,8 @@ export default function AdminMovies() {
                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" onChange={(event) => setVideoFile(event.target.files?.[0] || null)} className="field !py-2" />
                 <p className="mt-1 text-[10px] text-zinc-600">
                   {videoFile
-                    ? `Selected: ${videoFile.name} — Saved on submit (max ${Number(import.meta.env.VITE_MAX_UPLOAD_MB || 450)} MB).`
-                    : `Choose a file to upload (max ${Number(import.meta.env.VITE_MAX_UPLOAD_MB || 450)} MB). This overrides the video URL above.`}
+                    ? `Selected: ${videoFile.name} (${(videoFile.size / 1024 / 1024).toFixed(1)} MB) — ${uploadConfig.directUpload ? 'uploads directly on submit' : 'saves on submit'} (max ${videoMaxMb} MB).`
+                    : videoHint}
                 </p>
               </div>
               <div><label className="label">Video provider</label><select value={form.videoProvider} onChange={(event) => setForm({ ...form, videoProvider: event.target.value })} className="field"><option value="hosted">Hosted / CDN</option><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option><option value="external">External</option></select></div>
