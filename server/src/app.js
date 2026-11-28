@@ -39,6 +39,15 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
 });
 
+// A 450 MB video is ~54 chunk requests; retries can exceed the normal API limit.
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many upload requests. Please try again later.' },
+});
+
 export const createApp = () => {
   configureCloudinary();
   const app = express();
@@ -67,7 +76,7 @@ export const createApp = () => {
   app.use('/api/stream', apiLimiter, streamRoutes);
   app.use('/api/admin', apiLimiter, adminRoutes);
   app.use('/api/media', mediaRoutes);
-  app.use('/api/uploads', apiLimiter, uploadRoutes);
+  app.use('/api/uploads', uploadLimiter, uploadRoutes);
 
   const clientDist = path.resolve(__dirname, '../../client/dist');
   app.use(express.static(clientDist));

@@ -2,6 +2,9 @@ const rawBase = import.meta.env.VITE_API_URL || '/api';
 const baseUrl = rawBase.endsWith('/api') ? rawBase : `${rawBase.replace(/\/$/, '')}/api`;
 
 const isFormData = (value) => typeof FormData !== 'undefined' && value instanceof FormData;
+const isRawBody = (value) =>
+  (typeof Blob !== 'undefined' && value instanceof Blob) ||
+  (typeof ArrayBuffer !== 'undefined' && value instanceof ArrayBuffer);
 
 const request = async (method, url, { params, body, headers = {} } = {}) => {
   const token = localStorage.getItem('cineverse_token');
@@ -15,10 +18,10 @@ const request = async (method, url, { params, body, headers = {} } = {}) => {
     method,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(!isFormData(body) && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(!isFormData(body) && !isRawBody(body) && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...headers,
     },
-    ...(body !== undefined ? { body: isFormData(body) ? body : JSON.stringify(body) } : {}),
+    ...(body !== undefined ? { body: isFormData(body) || isRawBody(body) ? body : JSON.stringify(body) } : {}),
   });
 
   let payload;

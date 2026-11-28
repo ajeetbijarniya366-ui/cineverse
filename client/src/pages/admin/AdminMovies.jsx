@@ -28,6 +28,7 @@ export default function AdminMovies() {
   const [backdrop, setBackdrop] = useState(null);
   const [videoFile, setVideoFile] = useState(null);
   const [uploadConfig, setUploadConfig] = useState({ directUpload: false, maxDirectUploadMb: 450 });
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const load = () => {
@@ -89,13 +90,44 @@ export default function AdminMovies() {
     return publicUrl;
   };
 
+  const uploadVideoChunked = async (file) => {
+    const started = await api.post('/uploads/video/start', {
+      fileName: file.name,
+      contentType: file.type || 'video/mp4',
+      size: file.size,
+    });
+    const { uploadId, chunkSize } = started.data.data;
+    let uploadUrl = null;
+
+    try {
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const end = Math.min(offset + chunkSize, file.size);
+        const chunk = file.slice(offset, end);
+        const response = await api.post(`/uploads/video/chunk/${uploadId}`, chunk, {
+          headers: { 'Content-Type': 'application/octet-stream' },
+        });
+        setUploadProgress(response.data.data.progress || Math.round((end / file.size) * 100));
+      }
+      const completed = await api.post(`/uploads/video/complete/${uploadId}`, {});
+      uploadUrl = completed.data.data.url;
+      setUploadProgress(100);
+      return uploadUrl;
+    } catch (err) {
+      await api.delete(`/uploads/video/${uploadId}`).catch(() => {});
+      throw err;
+    }
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
+    setUploadProgress(0);
     try {
       let finalForm = form;
-      if (videoFile && uploadConfig.directUpload) {
-        const remoteUrl = await uploadVideoDirect(videoFile);
+      if (videoFile) {
+        const remoteUrl = uploadConfig.directUpload
+          ? await uploadVideoDirect(videoFile)
+          : await uploadVideoChunked(videoFile);
         finalForm = { ...form, videoUrl: remoteUrl, videoProvider: 'hosted' };
       }
 
@@ -103,14 +135,13 @@ export default function AdminMovies() {
       Object.entries(finalForm).forEach(([key, value]) => data.append(key, String(value)));
       if (poster) data.append('poster', poster);
       if (backdrop) data.append('backdrop', backdrop);
-      if (videoFile && !uploadConfig.directUpload) data.append('video', videoFile);
       if (editing) await api.put(`/admin/movies/${editing._id}`, data);
       else await api.post('/admin/movies', data);
       success(editing ? 'Movie updated.' : 'Movie created.');
       setFormOpen(false);
       load();
     } catch (err) { error(getErrorMessage(err)); }
-    finally { setSaving(false); }
+    finally { setSaving(false); setUploadProgress(0); }
   };
 
   const remove = async (movie) => {
@@ -130,7 +161,7 @@ export default function AdminMovies() {
   const videoMaxMb = uploadConfig.directUpload ? uploadConfig.maxDirectUploadMb : inlineMaxMb;
   const videoHint = uploadConfig.directUpload
     ? 'Large files upload directly from your browser to Cloudflare R2. A 1–2 GB movie will not pass through Render or MongoDB.'
-    : `Choose a file to upload (max ${inlineMaxMb} MB). This overrides the video URL above.`;
+    : `Choose a file to upload (max ${inlineMaxMb} MB). It uploads in small parts, so large files do not time out. This overrides the video URL above.`;
 
   return (
     <div>
@@ -193,7 +224,7 @@ export default function AdminMovies() {
                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" onChange={(event) => setVideoFile(event.target.files?.[0] || null)} className="field !py-2" />
                 <p className="mt-1 text-[10px] text-zinc-600">
                   {videoFile
-                    ? `Selected: ${videoFile.name} (${(videoFile.size / 1024 / 1024).toFixed(1)} MB) — ${uploadConfig.directUpload ? 'uploads directly on submit' : 'saves on submit'} (max ${videoMaxMb} MB).`
+                    ? `Selected: ${videoFile.name} (${(videoFile.size / 1024 / 1024).toFixed(1)} MB) — ${uploadConfig.directUpload ? 'uploads directly on submit' : 'uploads in 8 MB parts on submit'} (max ${videoMaxMb} MB).`
                     : videoHint}
                 </p>
               </div>
@@ -209,7 +240,11 @@ export default function AdminMovies() {
                 <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300"><input type="checkbox" checked={form.trending} onChange={(event) => setForm({ ...form, trending: event.target.checked })} className="accent-red-500" /> Trending</label>
               </div>
             </div>
-            <div className="mt-7 flex justify-end gap-3 border-t border-line pt-5"><button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">Cancel</button><button disabled={saving} className="btn-primary"><Film size={16} /> {saving ? 'Saving…' : editing ? 'Update movie' : 'Create movie'}</button></div>
+            <div className="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
+              {saving && uploadProgress > 0 && <span className="mr-auto text-xs font-semibold text-amber-400">Uploading video… {uploadProgress}%</span>}
+              <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">Cancel</button>
+              <button disabled={saving} className="btn-primary"><Film size={16} /> {saving ? (uploadProgress > 0 ? `Uploading… ${uploadProgress}%` : 'Saving…') : editing ? 'Update movie' : 'Create movie'}</button>
+            </div>
           </form>
         </div>
       )}
